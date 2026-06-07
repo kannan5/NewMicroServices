@@ -41,5 +41,33 @@ namespace Play.Catalog.Service.Controllers
             items.Add(item);
             return CreatedAtAction(nameof(GetItemById), new { id = item.Id }, item);
         }
+        [HttpPut("{id}")]
+        public ActionResult Put(Guid id, UpdateItemDto updateItemDto)
+        {
+            var item = items.Where(item => item.Id == id).SingleOrDefault();
+
+            if (item == null)
+            {
+                return NotFound();
+            }
+
+            items.Remove(item);
+            var updatedItem = new ItemDto(id, updateItemDto.Name, updateItemDto.Description, updateItemDto.Price, item.CreatedDate);
+            items.Add(updatedItem);
+
+            return NoContent();
+        }
+
+        [HttpDelete("{id:guid}")]
+        public ActionResult Delete(Guid id)
+        {
+            var item = items.SingleOrDefault(item => item.Id == id);
+
+            if (item == null)
+                return NotFound();
+
+            items.Remove(item);
+            return NoContent();
+        }
     }
 }
