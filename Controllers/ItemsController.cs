@@ -1,5 +1,8 @@
 using Microsoft.AspNetCore.Mvc;
 using Play.Catalog.Service.Dtos;
+using Play.Catalog.Service.Entities;
+using Play.Catalog.Service.Repositories;
+using Play.Catalog.Service.Utilities;
 
 namespace Play.Catalog.Service.Controllers
 {
@@ -7,67 +10,62 @@ namespace Play.Catalog.Service.Controllers
     [Route("items")]
     public class ItemsController : ControllerBase
     {
-        private static readonly List<ItemDto> items = new()
-        {
-            new ItemDto(Guid.NewGuid(), "Potion", "Restores a small amount of HP", 9, DateTimeOffset.UtcNow),
-            new ItemDto(Guid.NewGuid(), "Antidote", "Cures poison", 5, DateTimeOffset.UtcNow),
-            new ItemDto(Guid.NewGuid(), "Bronze Sword", "Deals a moderate amount of damage", 20, DateTimeOffset.UtcNow)
-        };
-
+        private static readonly ItemRepository itemsRepository = new();
 
         [HttpGet]
-        public IEnumerable<ItemDto> GetAsync()
+        public async Task<IEnumerable<ItemDto>> GetAsync()
         {
-            return items;
+            var items = await itemsRepository.GetItemsAsync();
+            return items.Select(item => item.AsDto());
         }
 
         [HttpGet("{id}")]
-        public ActionResult<ItemDto> GetItemById(Guid id)
+        public async Task<ActionResult<ItemDto>> GetItemById(Guid id)
         {
-            var item = items.Where(item => item.Id == id).SingleOrDefault();
+            var item = await itemsRepository.GetItemAsync(id);
 
             if (item == null)
             {
                 return NotFound();
             }
 
-            return item;
+            return item.AsDto();
         }
 
         [HttpPost]
-        public ActionResult<ItemDto> Post(CreateItemDto createItemDto)
+        public async Task<ActionResult<ItemDto>> Post(CreateItemDto createItemDto)
         {
-            var item = new ItemDto(Guid.NewGuid(), createItemDto.Name, createItemDto.Description, createItemDto.Price, DateTimeOffset.UtcNow);
-            items.Add(item);
-            return CreatedAtAction(nameof(GetItemById), new { id = item.Id }, item);
+            var item = new Item(Guid.NewGuid(), createItemDto.Name, createItemDto.Description, createItemDto.Price, DateTimeOffset.UtcNow);
+            await itemsRepository.CreateItemAsync(item);
+            return CreatedAtAction(nameof(GetItemById), new { id = item.Id }, item.AsDto());
         }
         [HttpPut("{id}")]
-        public ActionResult Put(Guid id, UpdateItemDto updateItemDto)
+        public async Task<ActionResult> Put(Guid id, UpdateItemDto updateItemDto)
         {
-            var item = items.Where(item => item.Id == id).SingleOrDefault();
+            var item = await itemsRepository.GetItemAsync(id);
 
             if (item == null)
             {
                 return NotFound();
             }
 
-            items.Remove(item);
-            var updatedItem = new ItemDto(id, updateItemDto.Name, updateItemDto.Description, updateItemDto.Price, item.CreatedDate);
-            items.Add(updatedItem);
+            await itemsRepository.UpdateItemAsync(new Item(id, updateItemDto.Name, updateItemDto.Description, updateItemDto.Price, item.CreatedDate));
 
             return NoContent();
         }
 
         [HttpDelete("{id:guid}")]
-        public ActionResult Delete(Guid id)
+        public async Task<ActionResult> Delete(Guid id)
         {
-            var item = items.SingleOrDefault(item => item.Id == id);
+            var item = await itemsRepository.GetItemAsync(id);
 
             if (item == null)
                 return NotFound();
 
-            items.Remove(item);
+            await itemsRepository.DeleteItemAsync(id);
             return NoContent();
         }
+
+
     }
 }
